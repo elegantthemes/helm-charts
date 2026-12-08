@@ -1,3 +1,5 @@
+{{- if not .Values.fullWorkerCanaryOnly }}
+{{- include "deephive.normalizeWorkerValues" . -}}
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
@@ -15,6 +17,34 @@ spec:
     - host: {{ .Values.VIRTUAL_HOST }}
       http:
         paths:
+          - path: /admin
+            pathType: Prefix
+            backend:
+              service:
+                name: {{ .Release.Name }}-consumer
+                port:
+                  number: {{ .Values.PORT }}
+          - path: /graph
+            pathType: Prefix
+            backend:
+              service:
+                name: {{ .Release.Name }}-consumer
+                port:
+                  number: {{ .Values.PORT }}
+          - path: /stream
+            pathType: Prefix
+            backend:
+              service:
+                name: {{ .Release.Name }}-consumer
+                port:
+                  number: {{ .Values.PORT }}
+          - path: /api
+            pathType: Prefix
+            backend:
+              service:
+                name: {{ .Release.Name }}-consumer
+                port:
+                  number: {{ .Values.PORT }}
           - path: /
             pathType: Prefix
             backend:
@@ -22,3 +52,5 @@ spec:
                 name: {{ .Release.Name }}
                 port:
                   number: {{ .Values.PORT }}
+
+{{- end }}

@@ -1,0 +1,33 @@
+{
+  "ENV_FILE": "VALIDATION_ONLY=true",
+  "NODE_SELECTOR_HOSTNAME": "test-consumer",
+  "WORKSPACE_ROOT": "/workspace-root",
+  "fullWorker": {
+    "enabled": true,
+    "nodeName": "test-execution",
+    "runnerImage": "ghcr.io/elegantthemes/runner@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "sessionImage": "ghcr.io/elegantthemes/session@sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "databaseImage": "mariadb@sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+    "pullSecret": "pull",
+    "agentSecret": "agent",
+    "integrationSecret": "integration",
+    "runnerSecret": "runner",
+    "workspaceClaim": "workspace",
+    "cacheProbePath": "/var/lib/deephive/cache",
+    "scratchProbePath": "/var/lib/deephive/scratch",
+    "pressureCommand": [
+      "/opt/bin/fence"
+    ],
+    "compatibleSessionImages": [
+      "ghcr.io/elegantthemes/session@sha256:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+    ],
+    "approvedBootstraps": {
+      "ghcr.io/elegantthemes/session@sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+      "ghcr.io/elegantthemes/session@sha256:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+    },
+    "liteInstallCommand": [
+      "/infra/lite-install"
+    ],
+    "liteCacheProbePath": "/var/lib/deephive/cache"
+  }
+}

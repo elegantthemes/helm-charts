@@ -104,13 +104,11 @@ spec:
               command:
                 - 'bash'
                 - '-c'
-                - 'SCRIPT_NAME=/healthz'
-                - 'SCRIPT_FILENAME={{ .Values.INSTALL_PATH }}/web/healthz.php'
-                - 'REQUEST_METHOD=GET'
-                - 'cgi-fcgi'
-                - '-bind'
-                - '-connect'
-                - '127.0.0.1:9000'
+                - >-
+                  SCRIPT_NAME=/healthz
+                  SCRIPT_FILENAME={{ .Values.INSTALL_PATH }}/web/healthz.php
+                  REQUEST_METHOD=GET
+                  cgi-fcgi -bind -connect 127.0.0.1:9000 | grep -q 'ready!'
             periodSeconds: 30
           ports:
             - name: fastcgi
@@ -120,13 +118,11 @@ spec:
               command:
                 - 'bash'
                 - '-c'
-                - 'SCRIPT_NAME=/healthz'
-                - 'SCRIPT_FILENAME={{ .Values.INSTALL_PATH }}/web/healthz.php'
-                - 'REQUEST_METHOD=GET'
-                - 'cgi-fcgi'
-                - '-bind'
-                - '-connect'
-                - '127.0.0.1:9000'
+                - >-
+                  SCRIPT_NAME=/healthz
+                  SCRIPT_FILENAME={{ .Values.INSTALL_PATH }}/web/healthz.php
+                  REQUEST_METHOD=GET
+                  cgi-fcgi -bind -connect 127.0.0.1:9000 | grep -q 'ready!'
             periodSeconds: 10
           resources:
             requests:
@@ -149,7 +145,7 @@ spec:
               mountPath: /config
               readOnly: true
         - name: nginx
-          image: 'nginx:1.27.5-alpine'
+          image: 'docker.io/library/nginx:1.30.7-alpine@sha256:caf4e1e032a20f9c3c5e28fc7f25ffd768ad8677b4975c54193075997b3a97e3'
           livenessProbe:
             httpGet:
               path: /healthz

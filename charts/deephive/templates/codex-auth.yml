@@ -1,0 +1,59 @@
+{{- if not .Values.fullWorkerCanaryOnly }}
+{{- include "deephive.normalizeWorkerValues" . -}}
+{{- $liteRecovery := and .Values.fullWorker.enabled .Values.fullWorker.liteCapacity.enabled }}
+{{- if or .Values.CODEX_AUTH_SECRET_NAME $liteRecovery .Values.workerCapacityConfigMapName }}
+{{- $secretName := .Values.CODEX_AUTH_SECRET_NAME | toString }}
+# The Secret itself is created by Terraform (empty, with ignore_changes on its data) and
+# DeepHive updates it as Codex refreshes tokens. It is deliberately NOT part of this chart:
+# anything rendered here is replayed by `helm rollback` and would overwrite refreshed tokens.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: {{ .Release.Name }}-consumer-sa
+  namespace: {{ .Release.Namespace }}
+{{- with .Values.CODEX_AUTH_IMAGE_PULL_SECRETS }}
+imagePullSecrets:
+{{- range . }}
+  - name: {{ . | quote }}
+{{- end }}
+{{- end }}
+{{- if or .Values.CODEX_AUTH_SECRET_NAME $liteRecovery }}
+---
+# Least privilege: read and patch only this one Secret (no list/watch/create/delete).
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: {{ .Release.Name }}-codex-auth
+  namespace: {{ .Release.Namespace }}
+rules:
+{{- if .Values.CODEX_AUTH_SECRET_NAME }}
+  - apiGroups: [""]
+    resources: ["secrets"]
+    resourceNames: [{{ $secretName | quote }}]
+    verbs: ["get", "patch"]
+{{- end }}
+{{- if $liteRecovery }}
+  # Exact predecessor Pod GET proves a rollout's writer is gone. No pod list,
+  # watch, log, exec or mutation permission is required by the consumer.
+  - apiGroups: [""]
+    resources: ["pods"]
+    verbs: ["get"]
+{{- end }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: {{ .Release.Name }}-codex-auth
+  namespace: {{ .Release.Namespace }}
+subjects:
+  - kind: ServiceAccount
+    name: {{ .Release.Name }}-consumer-sa
+    namespace: {{ .Release.Namespace }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: {{ .Release.Name }}-codex-auth
+{{- end }}
+{{- end }}
+
+{{- end }}
