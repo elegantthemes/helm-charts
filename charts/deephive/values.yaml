@@ -61,6 +61,8 @@ DB_USERNAME: deephive
 DB_PASSWORD:
 
 # Full worker configuration. Install protections before starting workers.
+# Existing capacity ConfigMap in the release namespace. The canonical consumer
+# manages the worker limit and the canonical protocol 4 controller reads status.
 workerCapacityConfigMapName: ""
 fullWorkerCanaryConsumer: "" # canonical release allowed to check the private canary Service
 fullWorkerCanaryRoute: {} # canonical staging consumer only: enabled, repository and private Service

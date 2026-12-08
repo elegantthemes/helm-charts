@@ -1,4 +1,5 @@
 {{- if not .Values.fullWorkerCanaryOnly }}
+{{- include "deephive.normalizeWorkerValues" . -}}
 {{- with .Values.workerCapacityConfigMapName }}
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
@@ -24,6 +25,33 @@ subjects:
   - kind: ServiceAccount
     name: {{ $.Release.Name }}-consumer-sa
     namespace: {{ $.Release.Namespace }}
+{{- if and $.Values.fullWorker.enabled (eq (int $.Values.fullWorker.sessionProtocol) 4) }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: {{ $.Release.Name }}-worker-capacity-reader
+  namespace: {{ $.Release.Namespace }}
+rules:
+  - apiGroups: [""]
+    resources: ["configmaps"]
+    resourceNames: [{{ . | quote }}]
+    verbs: ["get"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: {{ $.Release.Name }}-worker-capacity-reader
+  namespace: {{ $.Release.Namespace }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: {{ $.Release.Name }}-worker-capacity-reader
+subjects:
+  - kind: ServiceAccount
+    name: {{ include "deephive.fullWorkerName" $ }}
+    namespace: {{ $.Release.Namespace }}
+{{- end }}
 {{- end }}
 
 {{- end }}

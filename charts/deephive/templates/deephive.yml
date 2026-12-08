@@ -16,6 +16,7 @@
 {{- if or (ne (int .Values.fullWorker.sessionProtocol) 3) (not .Values.fullWorker.runnerEnabled) }}{{ fail "Canary routing requires the canonical protocol 3 worker to remain in service" }}{{ end }}
 {{- end }}
 {{- $routesFull := or .Values.fullWorker.routingEnabled .Values.fullWorker.taskAllowlist $canaryRoute }}
+{{- $canonicalV4 := and .Values.fullWorker.enabled (eq (int .Values.fullWorker.sessionProtocol) 4) }}
 {{- if and (or $routesFull .Values.fullWorker.observationEnabled) (not .Values.fullWorker.enabled) }}{{ fail "Routing or observation requires fullWorker.enabled" }}{{ end }}
 {{- if and $routesFull (or (not .Values.fullWorker.sourceSeedPath) (not (hasPrefix "/" .Values.fullWorker.sourceSeedPath)) (not $lite.admit) (not $lite.release) (not (hasPrefix "/" .Values.fullWorker.liteScratchRoot)) (not .Values.fullWorker.evidenceBucket) (not .Values.fullWorker.publicOrigin)) }}{{ fail "Routing requires source seed, private evidence bucket and stable origin" }}{{ end }}
 {{- if $routesFull }}
@@ -201,7 +202,7 @@ spec:
                 fieldRef:
                   fieldPath: metadata.namespace
 {{- end }}
-{{- if $routesFull }}
+{{- if or $routesFull $canonicalV4 }}
             - name: WORKSPACE_ROOT
               value: {{ .Values.WORKSPACE_ROOT | quote }}
 {{- end }}

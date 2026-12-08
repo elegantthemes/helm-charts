@@ -214,6 +214,16 @@ spec:
               value: {{ .Values.DEEPHIVE_VERSION | quote }}
             - name: FULL_WORKER_CONFIG
               value: /runner-config/runner.json
+{{- if and $localSessions (not $canary) }}
+{{- with .Values.workerCapacityConfigMapName }}
+            - name: DEEPHIVE_WORKER_CAPACITY_CONFIG_MAP
+              value: {{ . | quote }}
+            - name: POD_NAMESPACE
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.namespace
+{{- end }}
+{{- end }}
             - name: FULL_WORKER_ROUTING
               value: {{ ternary "1" "0" $f.routingEnabled | quote }}
             - name: FULL_WORKER_TASK_ALLOWLIST
