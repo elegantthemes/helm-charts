@@ -27,6 +27,8 @@ spec:
       app: {{ .Release.Name }}
   template:
     metadata:
+      annotations:
+        checksum/release-api-client: {{ .Values.ET_RELEASE_API_CLIENT_SECRET | default "" | sha256sum | quote }}
       labels:
         app: {{ .Release.Name }}
         redis-client: 'true'
