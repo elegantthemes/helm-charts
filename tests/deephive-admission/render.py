@@ -680,7 +680,8 @@ print('PASS protocol 4 cold-start placement, Node admission boundary and protect
 # Install the canary protections alongside the canonical app in the same namespace.
 legacy = render(release='deephive', namespace='dph-app')
 canary = copy.deepcopy(values)
-canary.update(fullWorkerCanaryOnly=True, WORKSPACE_CLAIM_NAME='deephive-workspace-block')
+canary.update(fullWorkerCanaryOnly=True, WORKSPACE_CLAIM_NAME='deephive-workspace-block',
+              workerCapacityConfigMapName='deephive-worker-capacity')
 canary['fullWorker'].update(sessionProtocol=4, runnerEnabled=False, routingEnabled=False,
                            taskAllowlist='', nodeName='deephive-canary-empty-ledger')
 shadow = render(release='deephive-canary', namespace='dph-app', config=canary)
@@ -715,6 +716,11 @@ runner_config = json.loads(item(started, 'ConfigMap', '-full-worker')['data']['r
 assert runner_config['startupMode'] == 'fresh-canary'
 assert runner_config['legacyLedgerNode'] == 'deephive-canary-empty-ledger'
 assert runner_config['canaryService'] == 'deephive-canary-full-worker'
+runner_env = {entry['name']: entry.get('value') for entry in runner['spec']['template']['spec']['containers'][0]['env']}
+assert runner_env['FULL_WORKER_ROUTING'] == '0'
+assert runner_env['FULL_WORKER_TASK_ALLOWLIST'] == ''
+assert 'DEEPHIVE_WORKER_CAPACITY_CONFIG_MAP' not in runner_env
+assert not any(p['kind'] in {'Role', 'RoleBinding'} and '-worker-capacity' in p['metadata']['name'] for p in started)
 policy_kinds = {'ValidatingAdmissionPolicy', 'ValidatingAdmissionPolicyBinding'}
 assert resource_names([p for p in shadow if p['kind'] in policy_kinds]) == resource_names(
     [p for p in started if p['kind'] in policy_kinds])
@@ -746,15 +752,69 @@ print('PASS canary startup stays separate from canonical label routing and prese
 # The canonical consumer serves /admin and needs exact access to capacity state.
 capacity_only = copy.deepcopy(values)
 capacity_only.update(workerCapacityConfigMapName='deephive-worker-capacity',
-                     CODEX_AUTH_SECRET_NAME='')
-capacity_only['fullWorker']['liteCapacity'] = {'enabled': False}
-docs = render(config=capacity_only)
-consumer_pod = consumer_template(docs)['spec']
-intake_pod = item(docs, 'Deployment', '-intake')['spec']['template']['spec']
-assert consumer_pod['serviceAccountName'] == 'review-consumer-sa'
-assert item(docs, 'ServiceAccount', '-consumer-sa')
-assert item(docs, 'RoleBinding', '-worker-capacity')['subjects'][0]['name'] == consumer_pod['serviceAccountName']
-assert item(docs, 'Role', '-worker-capacity')['rules'][0]['resourceNames'] == ['deephive-worker-capacity']
-assert any(e['name'] == 'DEEPHIVE_WORKER_CAPACITY_CONFIG_MAP' for e in consumer_pod['containers'][0]['env'])
-assert not any(e['name'] == 'DEEPHIVE_WORKER_CAPACITY_CONFIG_MAP' for e in intake_pod['containers'][0]['env'])
-print('PASS worker capacity configuration and RBAC follow the canonical admin consumer')
+                     CODEX_AUTH_SECRET_NAME='', DEEPHIVE_VERSION='1.4.250')
+capacity_only['fullWorker'].update(liteCapacity={'enabled': False}, runnerEnabled=True)
+capacity_name = 'deephive-worker-capacity'
+capacity_env = {
+    'DEEPHIVE_WORKER_CAPACITY_CONFIG_MAP': {'value': capacity_name},
+    'POD_NAMESPACE': {'valueFrom': {'fieldRef': {'fieldPath': 'metadata.namespace'}}},
+}
+
+def assert_capacity_binding(docs, suffix, account, verbs):
+    name = 'deephive-' + suffix
+    role = item(docs, 'Role', name)
+    binding = item(docs, 'RoleBinding', name)
+    assert role['metadata']['namespace'] == binding['metadata']['namespace'] == 'dph-app'
+    assert role['rules'] == [{'apiGroups': [''], 'resources': ['configmaps'],
+                              'resourceNames': [capacity_name], 'verbs': verbs}]
+    assert binding['roleRef'] == {'apiGroup': 'rbac.authorization.k8s.io', 'kind': 'Role', 'name': name}
+    assert binding['subjects'] == [{'kind': 'ServiceAccount', 'name': account, 'namespace': 'dph-app'}]
+
+# Roll back to the prior protocol without changing the dashboard's binding or
+# taking ownership of the runtime-managed ConfigMap.
+rollback = render(release='deephive', config=capacity_only)
+v4 = copy.deepcopy(capacity_only)
+v4['fullWorker'].update(sessionProtocol=4, runnerEnabled=False, scratchProbePath='')
+mixed_route = dict(v4, fullWorkerCanaryRoute=dict(routed['fullWorkerCanaryRoute'], enabled=True))
+rejected(mixed_route, 'Canary routing requires the canonical protocol 3 worker to remain in service')
+prepared = render(release='deephive', config=v4)
+v4_policies = [p for p in prepared if p['kind'] == 'ValidatingAdmissionPolicy']
+for policy in v4_policies:
+    policy['metadata']['generation'] = 1
+    policy['status'] = {'observedGeneration': 1, 'typeChecking': {}}
+v4_node = next(p for p in v4_policies if p['metadata']['name'].startswith('dph-node-activation-'))
+v4_session = next(p for p in v4_policies if p is not v4_node)
+v4_binding = item(prepared, 'ValidatingAdmissionPolicyBinding', v4_node['metadata']['name'])
+result = enable_protocol4(v4_session, v4_node, v4_binding, 'deephive', v4)
+assert result.returncode == 0, result.stderr
+canonical = [p for p in yaml.safe_load_all(result.stdout) if p]
+for protocol, docs in [(3, rollback), (4, canonical)]:
+    consumer_pod = item(docs, 'Deployment', 'deephive')['spec']['template']['spec']
+    intake_pod = item(docs, 'Deployment', '-intake')['spec']['template']['spec']
+    runner = item(docs, 'Deployment', '-full-worker')
+    assert runner['spec']['replicas'] == 1
+    runner_pod = runner['spec']['template']['spec']
+    consumer_env = {e['name']: e for e in consumer_pod['containers'][0]['env']}
+    runner_env = {e['name']: e for e in runner_pod['containers'][0]['env']}
+    assert consumer_pod['serviceAccountName'] == 'deephive-consumer-sa'
+    assert item(docs, 'ServiceAccount', '-consumer-sa')
+    assert_capacity_binding(docs, 'worker-capacity', consumer_pod['serviceAccountName'], ['get', 'patch'])
+    assert all(consumer_env[name] == {'name': name, **entry} for name, entry in capacity_env.items())
+    assert not any(e['name'] in capacity_env for e in intake_pod['containers'][0]['env'])
+    assert ('ConfigMap', capacity_name) not in resource_names(docs)
+    worker_config = item(docs, 'ConfigMap', '-full-worker')['data']
+    assert json.loads(worker_config['admission.json']) == {'sessionProtocol': protocol}
+    assert json.loads(worker_config['runner.json'])['sessionProtocol'] == protocol
+    assert runner_pod['containers'][0]['image'] == capacity_only['fullWorker']['runnerImage']
+    assert runner_env['DEEPHIVE_VERSION']['value'] == capacity_only['DEEPHIVE_VERSION']
+    if protocol == 4:
+        assert_capacity_binding(docs, 'worker-capacity-reader', runner_pod['serviceAccountName'], ['get'])
+        assert all(runner_env[name] == {'name': name, **entry} for name, entry in capacity_env.items())
+        assert consumer_env['FULL_WORKER_ROUTING']['value'] == '0'
+        assert consumer_env['WORKSPACE_ROOT']['value'] == v4['WORKSPACE_ROOT']
+        assert 'startupMode' not in json.loads(worker_config['runner.json'])
+    else:
+        assert not any(name in runner_env for name in capacity_env)
+        assert not any(name.endswith('-worker-capacity-reader') for _, name in resource_names(docs))
+        assert 'WORKSPACE_ROOT' not in consumer_env
+print('PASS canonical v4 status access and protocol 3 rollback preserve the dashboard capacity binding')
