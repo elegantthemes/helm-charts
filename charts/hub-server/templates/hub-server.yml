@@ -207,7 +207,7 @@ spec:
               mountPath: /config
               readOnly: true
         - name: nginx
-          image: 'nginx:1.30.7-alpine@sha256:caf4e1e032a20f9c3c5e28fc7f25ffd768ad8677b4975c54193075997b3a97e3'
+          image: 'docker.io/elegantthemes/nginx:1.30.9-alpine3.24@sha256:55487701e4adf93594050e2a433726027a5b8d3155cad426daca40542ea8cc00'
           livenessProbe:
             httpGet:
               path: /time
