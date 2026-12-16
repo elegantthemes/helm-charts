@@ -1,5 +1,11 @@
 {{- if not .Values.fullWorkerCanaryOnly }}
 {{- include "deephive.normalizeWorkerValues" . -}}
+{{- $version := .Values.PREPARED_VERSION | default .Values.DEEPHIVE_VERSION }}
+{{- $env := required "ENV_FILE is required" .Values.ENV_FILE }}
+{{- if .Values.PREPARED_VERSION }}
+{{- /* Hash the final version assignment now so the consumer pin alone won't restart intake. */}}
+{{- $env = regexReplaceAll "(?m)^DEEPHIVE_VERSION='[0-9.]+'$" $env (printf "DEEPHIVE_VERSION='%s'" $version) }}
+{{- end }}
 apiVersion: v1
 kind: Service
 metadata:
@@ -35,7 +41,7 @@ spec:
   template:
     metadata:
       annotations:
-        checksum/env-file: {{ required "ENV_FILE is required" .Values.ENV_FILE | sha256sum | quote }}
+        checksum/env-file: {{ $env | sha256sum | quote }}
       labels:
         app: {{ .Release.Name }}-intake
         deephive/role: intake
@@ -79,7 +85,7 @@ spec:
             - name: DEEPHIVE_REPO_URL
               value: {{ .Values.DEEPHIVE_REPO_URL | squote }}
             - name: IMAGE_VERSION
-              value: {{ .Values.DEEPHIVE_VERSION | squote }}
+              value: {{ $version | squote }}
             - name: GIT_REF
               value: {{ .Values.GIT_REF | squote }}
             - name: DEEPHIVE_ROLE

@@ -57,6 +57,23 @@ def render(release='review', namespace='dph-app', config=None, installed=False):
 def item(docs, kind, suffix):
     return next(p for p in docs if p['kind'] == kind and p['metadata']['name'].endswith(suffix))
 
+def release_templates(version, prepared='', extra='one'):
+    config = copy.deepcopy(values)
+    config['fullWorker']['runnerEnabled'] = True
+    config.update(DEEPHIVE_VERSION=version, PREPARED_VERSION=prepared,
+                  ENV_FILE=f"DEEPHIVE_VERSION='{version}'\nOTHER='{extra}'")
+    return {d['metadata']['name']: d['spec']['template'] for d in render(config=config)
+            if d['kind'] == 'Deployment'}
+
+old = release_templates('1.4.300')
+prepared = release_templates('1.4.300', '1.4.301')
+final = release_templates('1.4.301')
+assert old['review'] == prepared['review'] != final['review']
+for role in ('review-intake', 'review-full-worker'):
+    assert old[role] != prepared[role] == final[role], role
+assert final['review-intake'] != release_templates('1.4.301', extra='two')['review-intake']
+print('PASS staged release changes only intake and runner before consumer cutover')
+
 # A pre-rename live policy cannot authorize startup under the new account.
 with tempfile.TemporaryDirectory(prefix='deephive-old-policy-') as tmp:
     old_policy_chart = Path(tmp) / 'deephive'

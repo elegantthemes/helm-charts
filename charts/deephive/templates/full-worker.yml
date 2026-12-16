@@ -156,7 +156,7 @@ spec:
   template:
     metadata:
       annotations:
-        checksum/runner-config: {{ toJson (list $f .Values.DEEPHIVE_VERSION) | sha256sum | quote }}
+        checksum/runner-config: {{ toJson (list $f (.Values.PREPARED_VERSION | default .Values.DEEPHIVE_VERSION)) | sha256sum | quote }}
       labels: { app: {{ (include "deephive.fullWorkerName" .) }}, deephive/worker-mode: full, redis-client: "true" }
     spec:
       # Allow an in-flight source transfer (15-minute network deadline) and its
@@ -211,7 +211,7 @@ spec:
             - {{ $f.workspaceRoot | quote }}
           env:
             - name: DEEPHIVE_VERSION
-              value: {{ .Values.DEEPHIVE_VERSION | quote }}
+              value: {{ (.Values.PREPARED_VERSION | default .Values.DEEPHIVE_VERSION) | quote }}
             - name: FULL_WORKER_CONFIG
               value: /runner-config/runner.json
 {{- if and $localSessions (not $canary) }}
