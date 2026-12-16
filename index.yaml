@@ -2541,6 +2541,18 @@ entries:
     version: 1.0.0
   deephive:
   - apiVersion: v1
+    created: "2026-12-16T20:22:08.628636251Z"
+    description: DeepHive
+    digest: c47197ca775180da232faf1083e638259fb13bfa3051f649a0f245a81d363d01
+    icon: https://raw.githubusercontent.com/nodejs/nodejs.org/main/public/static/images/logo-hexagon.svg
+    maintainers:
+    - email: dustin@elegantthemes.com
+      name: Elegant Themes
+    name: deephive
+    urls:
+    - https://github.com/elegantthemes/helm-charts/releases/download/deephive-1.4.6/deephive-1.4.6.tgz
+    version: 1.4.6
+  - apiVersion: v1
     created: "2026-12-14T20:46:39.230109933Z"
     description: DeepHive
     digest: 5fbe5597afa52bf270276bfbdff215163b62c62f899bd41d775f0d3480ccc9c9
@@ -4979,4 +4991,4 @@ entries:
     urls:
     - https://github.com/elegantthemes/helm-charts/releases/download/percona-xtradb-cluster-operator-1.0.2/percona-xtradb-cluster-operator-1.0.2.tgz
     version: 1.0.2
-generated: "2026-12-16T08:10:33.340018977Z"
+generated: "2026-12-16T20:22:08.629199254Z"
