@@ -310,7 +310,7 @@ spec:
     matchLabels: { app: {{ (include "deephive.fullWorkerName" .) }} }
   policyTypes: [Ingress]
   ingress:
-{{- if $f.observationEnabled }}
+{{- if and $f.observationEnabled (not $canary) }}
     - from:
         - podSelector:
             matchLabels: { app: {{ .Release.Name }} }
@@ -328,7 +328,11 @@ spec:
     - from:
         - podSelector:
             matchLabels: { app: {{ $canaryConsumer | quote }}, deephive/role: consumer }
-      ports: [{ protocol: TCP, port: 3001 }]
+      ports:
+        - { protocol: TCP, port: 3001 }
+{{- if $f.observationEnabled }}
+        - { protocol: TCP, port: 3002 }
+{{- end }}
 {{- end }}
 ---
 apiVersion: apps/v1
