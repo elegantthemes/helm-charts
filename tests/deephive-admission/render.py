@@ -745,6 +745,17 @@ rule = item(started, 'NetworkPolicy', '-full-worker-control')['spec']['ingress']
 assert rule['from'] == [{'podSelector': {'matchLabels': {'app': 'deephive', 'deephive/role': 'consumer'}}}]
 assert rule['ports'] == [{'protocol': 'TCP', 'port': 3001}]
 
+def observation_sources(docs):
+    ingress = item(docs, 'NetworkPolicy', '-full-worker-control')['spec']['ingress']
+    return [r['from'] for r in ingress if any(p['port'] == 3002 for p in r['ports'])]
+
+assert observation_sources(started) == []
+observed = copy.deepcopy(canary)
+observed['fullWorker'].update(observationEnabled=True, publicOrigin='https://deephive.example.com')
+result = enable_protocol4(canary_session, canary_node, canary_binding, 'deephive-canary', observed)
+assert result.returncode == 0, result.stderr
+assert observation_sources([p for p in yaml.safe_load_all(result.stdout) if p]) == [rule['from']]
+
 # The canonical worker remains protocol 3. Only the consumer processes the signed
 # intake queue and receives the separate readiness destination.
 routed = copy.deepcopy(phase3)
