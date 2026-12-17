@@ -815,7 +815,7 @@ for protocol, docs in [(3, rollback), (4, canonical)]:
     runner_env = {e['name']: e for e in runner_pod['containers'][0]['env']}
     assert consumer_pod['serviceAccountName'] == 'deephive-consumer-sa'
     assert item(docs, 'ServiceAccount', '-consumer-sa')
-    assert_capacity_binding(docs, 'worker-capacity', consumer_pod['serviceAccountName'], ['get', 'patch'])
+    assert_capacity_binding(docs, 'worker-capacity', consumer_pod['serviceAccountName'], ['get', 'patch', 'watch'])
     assert all(consumer_env[name] == {'name': name, **entry} for name, entry in capacity_env.items())
     assert not any(e['name'] in capacity_env for e in intake_pod['containers'][0]['env'])
     assert ('ConfigMap', capacity_name) not in resource_names(docs)
