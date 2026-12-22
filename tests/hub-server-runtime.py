@@ -46,6 +46,11 @@ def resources(values):
     return {item['kind']: item for item in yaml.safe_load_all(result.stdout) if item}
 
 
+def app_container(deployment):
+    containers = deployment['spec']['template']['spec']['containers']
+    return next(c for c in containers if c['name'] == 'app')
+
+
 class RuntimeContract(unittest.TestCase):
     def test_canonical_secret(self):
         data = resources(BASE)['Secret']['stringData']
@@ -122,15 +127,16 @@ class RuntimeContract(unittest.TestCase):
             self.assertIn("APP_KEY='" + key + "'", resources(values)['Secret']['stringData']['.env'])
 
 
-    def test_prepare_preserves_entire_baseline_deployment(self):
+    def test_prepare_preserves_deployment_except_app_probe_commands(self):
         values = copy.deepcopy(BASE)
         values.update(RECONCILE_RUNTIME_CONFIG=False, ADOPT_STAGING_RUNTIME_INIT=False)
         prepared = resources(values)['Deployment']
         with tempfile.TemporaryDirectory() as directory:
             baseline = Path(directory) / 'chart'
             shutil.copytree(CHART, baseline)
+            # Compare with hub-server 1.3.9, the last release before the probe fix.
             original = subprocess.check_output(
-                ['git', 'show', 'a4991f3121b9a17f8bf502e90bb403b0f3249968:charts/hub-server/templates/hub-server.yml'],
+                ['git', 'show', '11c49d83e72d9232c4d1521bca04835efcd9dd3d:charts/hub-server/templates/hub-server.yml'],
                 cwd=CHART, text=True)
             (baseline / 'templates/hub-server.yml').write_text(original)
             with tempfile.NamedTemporaryFile(mode='w', suffix='.yaml') as handle:
@@ -139,7 +145,42 @@ class RuntimeContract(unittest.TestCase):
                 output = subprocess.check_output([HELM, 'template', 'hub-server', str(baseline),
                                                   '--namespace', 'dd-app', '-f', handle.name], text=True)
                 old = next(item for item in yaml.safe_load_all(output) if item and item['kind'] == 'Deployment')
+        for deployment in (prepared, old):
+            app = app_container(deployment)
+            for probe in ('livenessProbe', 'readinessProbe'):
+                del app[probe]['exec']['command']
         self.assertEqual(prepared, old)
+
+    def test_app_fastcgi_probes(self):
+        app = app_container(resources(BASE)['Deployment'])
+        with tempfile.TemporaryDirectory() as directory:
+            client = Path(directory) / 'cgi-fcgi'
+            client.write_text('''#!/bin/bash
+set -eu
+test "$*" = "-bind -connect 127.0.0.1:9000"
+test "$SCRIPT_NAME" = "/healthz"
+test "$SCRIPT_FILENAME" = "$HUB_SERVER_PATH/public/healthz.php"
+test "$REQUEST_METHOD" = GET
+printf '%s' "$RESPONSE"
+exit "$CLIENT_EXIT"
+''')
+            client.chmod(0o755)
+            env = dict(os.environ, PATH=directory + os.pathsep + os.environ['PATH'],
+                       HUB_SERVER_PATH=BASE['HUB_SERVER_PATH'])
+            healthy = 'Content-Type: text/html\r\n\r\nready!'
+            for probe in ('livenessProbe', 'readinessProbe'):
+                command = app[probe]['exec']['command']
+                for response, code, success in (
+                    (healthy, 0, True),
+                    (healthy, 1, False),
+                    ('Status: 503 Service Unavailable\r\n' + healthy, 0, False),
+                    ('Content-Type: text/html\r\n\r\nnot ready!', 0, False),
+                    ('', 0, False),
+                ):
+                    with self.subTest(probe=probe, response=response, code=code):
+                        result = subprocess.run(command, timeout=2, env=dict(
+                            env, RESPONSE=response, CLIENT_EXIT=str(code)))
+                        self.assertEqual(result.returncode == 0, success)
 
     def test_nonstring_extra_values_fail(self):
         for value in [False, 12, None, ['x']]:
