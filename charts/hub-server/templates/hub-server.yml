@@ -159,32 +159,22 @@ spec:
               value: "1"
           livenessProbe:
             exec:
-              command:
+              command: &appHealthCheck
                 - 'bash'
                 - '-c'
-                - 'SCRIPT_NAME=/healthz'
-                - 'SCRIPT_FILENAME={{ .Values.HUB_SERVER_PATH }}/public/healthz.php'
-                - 'REQUEST_METHOD=GET'
-                - 'cgi-fcgi'
-                - '-bind'
-                - '-connect'
-                - '127.0.0.1:9000'
+                - |-
+                  response=$(SCRIPT_NAME=/healthz REQUEST_METHOD=GET \
+                    SCRIPT_FILENAME="$HUB_SERVER_PATH/public/healthz.php" \
+                    cgi-fcgi -bind -connect 127.0.0.1:9000) || exit 1
+                  [[ "$response" != Status:* || "$response" == 'Status: 200 '* ]] || exit 1
+                  [[ "${response#*$'\r\n\r\n'}" == 'ready!' ]]
             periodSeconds: 30
           ports:
             - name: fastcgi
               containerPort: 9000
           readinessProbe:
             exec:
-              command:
-                - 'bash'
-                - '-c'
-                - 'SCRIPT_NAME=/healthz'
-                - 'SCRIPT_FILENAME={{ .Values.HUB_SERVER_PATH }}/public/healthz.php'
-                - 'REQUEST_METHOD=GET'
-                - 'cgi-fcgi'
-                - '-bind'
-                - '-connect'
-                - '127.0.0.1:9000'
+              command: *appHealthCheck
             periodSeconds: 10
           resources:
             requests:
