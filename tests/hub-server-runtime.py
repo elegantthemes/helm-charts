@@ -65,6 +65,14 @@ class RuntimeContract(unittest.TestCase):
         self.assertTrue(set(EXTRA_NAMES).issubset(keys))
         self.assertIn("APP_PREVIOUS_KEYS=''", lines)
 
+    def test_site_log_encryption(self):
+        defaults = resources(BASE)['Secret']['stringData']['.env'].splitlines()
+        values = dict(BASE, SITE_LOG_PUBLIC_KEY='synthetic==', SITE_LOG_PUBLIC_KEY_ID='001')
+        lines = resources(values)['Secret']['stringData']['.env'].splitlines()
+        for key in ('SITE_LOG_PUBLIC_KEY', 'SITE_LOG_PUBLIC_KEY_ID'):
+            self.assertIn(f"{key}=''", defaults)
+            self.assertEqual(lines.count(f"{key}='{values[key]}'"), 1)
+
     def test_rollout_and_adoption(self):
         dep = resources(BASE)['Deployment']
         self.assertEqual(dep['spec']['strategy']['rollingUpdate'],
