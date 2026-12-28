@@ -121,3 +121,10 @@ fullWorker:
 # Retired broker: keep disabled after draining old reader resources during cutover.
 sourceReaderService:
   enabled: false
+
+# Separate image lifecycle. No route or extra pods until an immutable image is supplied.
+teamStatus:
+  image: ""
+  redisUrl: ""
+  pullSecret: ""
+  historySecret: ""

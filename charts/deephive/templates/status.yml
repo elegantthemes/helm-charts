@@ -1,0 +1,74 @@
+{{- if and (not .Values.fullWorkerCanaryOnly) .Values.teamStatus.image }}
+{{- $s := .Values.teamStatus }}
+{{- if not (regexMatch "^ghcr.io/elegantthemes/deephive-status@sha256:[0-9a-f]{64}$" $s.image) }}{{ fail "teamStatus.image requires a pinned DeepHive status digest" }}{{ end }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ .Release.Name }}-status
+  namespace: {{ .Release.Namespace }}
+spec:
+  selector:
+    app: {{ .Release.Name }}-status
+  ports:
+    - { name: http, port: 8080, targetPort: 8080 }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Release.Name }}-status
+  namespace: {{ .Release.Namespace }}
+spec:
+  replicas: 1
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: { maxUnavailable: 0, maxSurge: 1 }
+  selector:
+    matchLabels:
+      app: {{ .Release.Name }}-status
+  template:
+    metadata:
+      labels:
+        app: {{ .Release.Name }}-status
+        redis-client: "true"
+    spec:
+      automountServiceAccountToken: false
+      imagePullSecrets:
+        - name: {{ required "teamStatus.pullSecret is required" $s.pullSecret | quote }}
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: status
+          image: {{ $s.image | quote }}
+          securityContext:
+            readOnlyRootFilesystem: true
+            allowPrivilegeEscalation: false
+            capabilities: { drop: ["ALL"] }
+          ports:
+            - { name: http, containerPort: 8080 }
+          env:
+            - name: STATUS_ORIGIN
+              value: {{ printf "https://%s" (required "VIRTUAL_HOST is required" .Values.VIRTUAL_HOST) | quote }}
+            - name: REDIS_URL
+              value: {{ required "teamStatus.redisUrl is required" $s.redisUrl | quote }}
+            - name: INTAKE_URL
+              value: {{ printf "http://%s-intake:%v" .Release.Name .Values.PORT | quote }}
+{{- if $s.historySecret }}
+            - name: BETTER_STACK_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $s.historySecret | quote }}
+                  key: token
+                  optional: true
+{{- end }}
+          readinessProbe:
+            httpGet: { path: /healthz, port: http }
+            periodSeconds: 5
+          livenessProbe:
+            httpGet: { path: /healthz, port: http }
+            periodSeconds: 15
+          resources:
+            requests: { cpu: 25m, memory: 64Mi }
+            limits: { cpu: 500m, memory: 256Mi }
+{{- end }}

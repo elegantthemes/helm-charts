@@ -39,3 +39,14 @@ to the first test issue once the controller and autoscaler are Ready. Keep the
 canonical Full worker on protocol 3. Set
 `fullWorkerCanaryRoute.enabled: false` to close admission while existing
 protocol 4 work drains.
+
+## Independent team status · 1.4.8
+
+With an empty teamStatus.image the chart creates no dashboard resources.
+With a pinned GHCR status digest, set teamStatus.redisUrl to the internal
+Redis address and teamStatus.pullSecret to a namespace pull Secret. Optionally
+reference a separate Secret by teamStatus.historySecret (key token). The ingress
+routes /status and its children to the status Service only. Separate /healthz
+checks protect rollout when the worker, intake or Redis is unavailable. Changing
+the app or prepared release does not roll the dashboard. Run
+`bash tests/deephive-status.sh` from the repository root.

@@ -17,6 +17,15 @@ spec:
     - host: {{ .Values.VIRTUAL_HOST }}
       http:
         paths:
+{{- if .Values.teamStatus.image }}
+          - path: /status
+            pathType: Prefix
+            backend:
+              service:
+                name: {{ .Release.Name }}-status
+                port:
+                  number: 8080
+{{- end }}
           - path: /admin
             pathType: Prefix
             backend:
