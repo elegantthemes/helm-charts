@@ -306,6 +306,10 @@ for seed in ['/workspace/seed', '/workspace-root', '/workspace-root/../seed', '/
 print('PASS canonical shared source seed admission')
 
 consumer_env = consumer_template(phase3_docs)['spec']['containers'][0]['env']
+for key in ("AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY"):
+    assert not any(e["name"] == key for e in consumer_env)
+    ref = next(e["valueFrom"]["secretKeyRef"] for e in consumer_env if e["name"] == "BROWSER_EVIDENCE_" + key)
+    assert ref == {"name": "evidence-read", "key": key}
 assert next(e['value'] for e in consumer_env if e['name'] == 'WORKSPACE_ROOT') == phase3['WORKSPACE_ROOT']
 print('PASS routing consumer uses the configured canonical workspace root')
 

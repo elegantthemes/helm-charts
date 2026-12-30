@@ -252,10 +252,10 @@ spec:
               value: {{ .Values.fullWorker.evidenceRegion | quote }}
             - name: BROWSER_EVIDENCE_ENDPOINT
               value: {{ .Values.fullWorker.evidenceEndpoint | quote }}
-            - name: AWS_ACCESS_KEY_ID
+            - name: BROWSER_EVIDENCE_AWS_ACCESS_KEY_ID
               valueFrom:
                 secretKeyRef: { name: {{ required "Evidence read-only Secret required" .Values.fullWorker.evidenceReadSecret | quote }}, key: AWS_ACCESS_KEY_ID }
-            - name: AWS_SECRET_ACCESS_KEY
+            - name: BROWSER_EVIDENCE_AWS_SECRET_ACCESS_KEY
               valueFrom:
                 secretKeyRef: { name: {{ .Values.fullWorker.evidenceReadSecret | quote }}, key: AWS_SECRET_ACCESS_KEY }
 {{- end }}
