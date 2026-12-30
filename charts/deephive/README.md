@@ -50,3 +50,13 @@ routes /status and its children to the status Service only. Separate /healthz
 checks protect rollout when the worker, intake or Redis is unavailable. Changing
 the app or prepared release does not roll the dashboard. Run
 `bash tests/deephive-status.sh` from the repository root.
+
+### Evidence reader credentials (1.4.9)
+
+Deploy a DeepHive runtime that reads BROWSER_EVIDENCE_AWS_ACCESS_KEY_ID and
+BROWSER_EVIDENCE_AWS_SECRET_ACCESS_KEY before upgrading the chart. In Terraform
+Cloud workspace elegantthemes/deephive-stage-v2, set the non-sensitive Terraform
+variable `deephive_chart_version` to the published chart version. The consumer
+uses the existing deephive-evidence-read Secret. Keep the generic AWS variables
+in ENV_FILE for DeepVibe media and the runner's separate writer key unchanged.
+Verify a retained output read and report publication in the consumer logs.
