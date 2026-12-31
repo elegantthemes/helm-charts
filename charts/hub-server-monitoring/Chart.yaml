@@ -1,0 +1,5 @@
+apiVersion: v2
+name: hub-server-monitoring
+description: Monitor shared routing for the Divi Hub API and /time
+type: application
+version: 0.1.0

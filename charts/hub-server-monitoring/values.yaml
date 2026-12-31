@@ -1,0 +1,4 @@
+# Expected Ingress host used by clients. Set this independently of the app release.
+host: ""
+# Name shared by the monitored Ingress, Service and Deployment.
+targetRelease: hub-server
